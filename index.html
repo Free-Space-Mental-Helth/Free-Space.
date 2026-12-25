@@ -5100,7 +5100,13 @@ const u = getDisplayUser();
     }));
   }
   // Optional TURN relay servers: set window.SS_TURN_SERVERS = [{ urls: 'turn:...', username: '...', credential: '...' }]
-  if (!Array.isArray(window.SS_TURN_SERVERS)) window.SS_TURN_SERVERS = [];
+  if (!Array.isArray(window.SS_TURN_SERVERS)) window.SS_TURN_SERVERS = [
+    { urls: 'stun:stun.relay.metered.ca:80' },
+    { urls: 'turn:standard.relay.metered.ca:80', username: '705d8676b9eb42da3e5ea388', credential: 'gwufvN5bZwJSqPFR' },
+    { urls: 'turn:standard.relay.metered.ca:80?transport=tcp', username: '705d8676b9eb42da3e5ea388', credential: 'gwufvN5bZwJSqPFR' },
+    { urls: 'turn:standard.relay.metered.ca:443', username: '705d8676b9eb42da3e5ea388', credential: 'gwufvN5bZwJSqPFR' },
+    { urls: 'turns:standard.relay.metered.ca:443?transport=tcp', username: '705d8676b9eb42da3e5ea388', credential: 'gwufvN5bZwJSqPFR' }
+  ];
   function updateRoomAudioDiag(){
     const el = document.getElementById('roomAudioDiag');
     const fb = document.getElementById('btnForcePlayAudio');
