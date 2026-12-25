@@ -5043,6 +5043,7 @@ const u = getDisplayUser();
     const mBtn = document.getElementById('toggleMic');
     const hBtn = document.getElementById('toggleHand');
     const maBtn = document.getElementById('muteAllBtn');
+    if (typeof updateRoomAudioDiag === 'function') updateRoomAudioDiag();
     if (stEl){
       if (__ssRoom.connected){
         const cnt = 1 + Object.keys(__ssRoom.peers).length;
@@ -5100,6 +5101,45 @@ const u = getDisplayUser();
   }
   // Optional TURN relay servers: set window.SS_TURN_SERVERS = [{ urls: 'turn:...', username: '...', credential: '...' }]
   if (!Array.isArray(window.SS_TURN_SERVERS)) window.SS_TURN_SERVERS = [];
+  function updateRoomAudioDiag(){
+    const el = document.getElementById('roomAudioDiag');
+    const fb = document.getElementById('btnForcePlayAudio');
+    const ar = lang === 'ar';
+    if (el){
+      if (!__ssRoom.connected){
+        el.style.display = 'none';
+      } else {
+        const pcVals = Object.values(__ssRoom.pcs || {});
+        const iceStates = pcVals.map(p => p.iceConnectionState || '?');
+        const iceTxt = iceStates.length ? iceStates.join(',') : 'waiting';
+        const outTracks = (__ssRoom.stream && __ssRoom.stream.getAudioTracks) ? __ssRoom.stream.getAudioTracks().length : 0;
+        const auds = Array.from(document.querySelectorAll('#roomAudios audio'));
+        const inOk = auds.filter(a => a.srcObject && a.srcObject.getAudioTracks && a.srcObject.getAudioTracks().length > 0).length;
+        const playing = auds.filter(a => !a.paused).length;
+        const ctxState = __ssRoom.audioCtx ? __ssRoom.audioCtx.state : 'none';
+        el.style.display = 'inline-flex';
+        el.textContent = `ICE:${iceTxt} | Out:${outTracks} | In:${inOk} | Play:${playing}/${auds.length} | Ctx:${ctxState}`;
+      }
+    }
+    if (fb){
+      const auds = Array.from(document.querySelectorAll('#roomAudios audio'));
+      const blocked = auds.some(a => a.paused && a.srcObject);
+      fb.style.display = blocked ? 'inline-flex' : 'none';
+      fb.textContent = ar ? '🔊 اضغط لتشغيل الصوت' : '🔊 Tap to enable audio';
+      if (!fb.__ssBound){
+        fb.__ssBound = true;
+        fb.addEventListener('click', () => {
+          ensureRoomAudioCtx();
+          document.querySelectorAll('#roomAudios audio').forEach(a => {
+            a.muted = false;
+            a.volume = 1;
+            a.play().catch(() => {});
+          });
+          setTimeout(updateRoomAudioDiag, 250);
+        });
+      }
+    }
+  }
   function ensureRoomAudiosBox(){
     let box = document.getElementById('roomAudios');
     if (!box){
@@ -5168,13 +5208,17 @@ const u = getDisplayUser();
         }
       };
       tryPlay();
+      setTimeout(updateRoomAudioDiag, 150);
+      setTimeout(updateRoomAudioDiag, 800);
     };
     pc.oniceconnectionstatechange = () => {
       const st = pc.iceConnectionState;
       if (st === 'connected' || st === 'completed'){
         ensureRoomAudioCtx();
         pc.__ssIceRetried = false;
-      } else if (st === 'failed'){
+      }
+      updateRoomAudioDiag();
+      if (st === 'failed'){
         if (!pc.__ssIceRetried && typeof pc.restartIce === 'function'){
           pc.__ssIceRetried = true;
           try { pc.restartIce(); } catch(_e){}
@@ -5382,7 +5426,7 @@ delete __ssRoom.peers[sig.from];
     return `<div class="room"><div class="wrap">
       <div class="row" style="justify-content:space-between;align-items:flex-start;gap:1rem">
         <div>
-          <span class="pill" data-cd-sid="${escapeHtml(s.id)}" style="background:rgba(56,189,248,.18);color:#bae6fd;margin-inline-end:.45rem;display:${formatSessionCountdown(s)?'inline-block':'none'}">${formatSessionCountdown(s)}</span><span class="ss-room-timer" id="ssRoomTimer" style="margin-inline-end:.45rem">⏱ 00:00</span><span class="pill" id="roomConnStatus">${isSessionEnded(s.id) ? (ar ? 'انتهت الجلسة' : 'Session Ended') : (ar ? 'جاهز للانضمام بالصوت' : 'Ready to join audio')}</span>
+          <span class="pill" data-cd-sid="${escapeHtml(s.id)}" style="background:rgba(56,189,248,.18);color:#bae6fd;margin-inline-end:.45rem;display:${formatSessionCountdown(s)?'inline-block':'none'}">${formatSessionCountdown(s)}</span><span class="ss-room-timer" id="ssRoomTimer" style="margin-inline-end:.45rem">⏱ 00:00</span><span class="pill" id="roomConnStatus">${isSessionEnded(s.id) ? (ar ? 'انتهت الجلسة' : 'Session Ended') : (ar ? 'جاهز للانضمام بالصوت' : 'Ready to join audio')}</span> <span class="pill" id="roomAudioDiag" style="font-size:.74rem;opacity:.92;display:none"></span> <button type="button" class="btn btn-soft btn-sm" id="btnForcePlayAudio" style="display:none;padding:.25rem .65rem;font-size:.76rem"></button>
           <h1 style="margin-top:.6rem;font-size:clamp(1.6rem,3vw,2.4rem)">${escapeHtml(ar?s.title_ar:s.title_en)}</h1>
           <p style="color:#c3d6fb;margin-top:.3rem">${escapeHtml(s.host)} · ${escapeHtml(ar?s.time_ar:s.time_en)}</p>
           <div style="margin-top:.55rem;display:inline-flex;align-items:center;gap:.45rem;padding:.35rem .8rem;border-radius:999px;font-size:.8rem;font-weight:700;background:${isAdminUser(u) ? 'rgba(16,185,129,.16)' : 'rgba(56,189,248,.16)'};border:1px solid ${isAdminUser(u) ? 'rgba(16,185,129,.35)' : 'rgba(56,189,248,.35)'};color:${isAdminUser(u) ? '#6ee7b7' : '#bae6fd'}">${isAdminUser(u) ? (ar ? '🎙️ صوتك الأصلي مفعّل (صوت المشرفين لا يتغير)' : '🎙️ Original voice active (Admin voices are not altered)') : (ar ? '🛡️ تم تغيير صوتك تلقائياً إلى صوت موحد لحماية هويتك' : '🛡️ Voice automatically changed to a unified voice')}</div>
@@ -5402,7 +5446,7 @@ ${isAdminUser(u) ? `<button class="btn btn-soft btn-sm" id="recBtn" type="button
       <div class="ss-room-layout has-chat" style="margin-top:1.25rem">
         <div>
           <div class="speaker-grid" id="liveSpeakersGrid"></div>
-          <div id="roomAudios" style="display:none"></div>
+          <div id="roomAudios" aria-hidden="true" style="position:fixed;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;"></div>
         </div>
         <aside class="ss-room-chat-card" id="ssRoomChatCard">
           <div class="ss-room-chat-head">
