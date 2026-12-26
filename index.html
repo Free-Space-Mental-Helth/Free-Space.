@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="ar" dir="rtl" class="theme-white">
 <head>
 <meta charset="UTF-8">
 <meta name="theme-color" content="#0f2f85">
@@ -1988,7 +1988,7 @@ document.addEventListener('mouseover',label,{passive:true});document.addEventLis
   }
   function isAr(){
     try { var v = JSON.parse(localStorage.getItem('ss_lang') || 'null'); if (v === 'ar') return true; if (v === 'en') return false; } catch(_) {}
-    return (navigator.language || '').toLowerCase().indexOf('ar') === 0;
+    return true;
   }
 
   var gate = false;
@@ -2174,8 +2174,8 @@ document.addEventListener('mouseover',label,{passive:true});document.addEventLis
     if (r !== '/privacy' && r !== '/app-privacy') return;
     var view = document.getElementById('view');
     if (!view || view.querySelector('.fsc-manage')) return;
-    var ar = false;
-    try { ar = JSON.parse(localStorage.getItem('ss_lang') || 'null') === 'ar'; } catch(_) {}
+    var ar = true;
+    try { var _lv = JSON.parse(localStorage.getItem('ss_lang') || 'null'); if (_lv === 'en') ar = false; } catch(_) {}
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'fsc-manage';
@@ -2212,7 +2212,7 @@ document.addEventListener('mouseover',label,{passive:true});document.addEventLis
     try { localStorage.removeItem(k); } catch(e) {}
   }
 
-  let lang = loadStore('ss_lang', 'en');
+  let lang = loadStore('ss_lang', 'ar');
   if (lang !== 'ar' && lang !== 'en') lang = 'ar';
 
   function isCrisis(text){
@@ -2798,7 +2798,7 @@ document.addEventListener('mouseover',label,{passive:true});document.addEventLis
           <a class="fs3-nav-it ${activeRoute==='/dashboard'?'on':''}" href="#/dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>${ar?'لوحة الإدارة':'Admin Overview'}</span></a>
           <div class="fs3-nav-sep">${ar?'الجلسات':'Sessions'}</div>
           <a class="fs3-nav-it ${activeRoute==='/admin'?'on':''}" href="#/admin"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 9-8 10-4.5-1-8-5-8-10V7l8-4z"/></svg><span>${ar?'إدارة المواعيد':'Manage Sessions'}</span></a>
-          <a class="fs3-nav-it ${activeRoute==='/bookings-admin'?'on':''}" href="#/bookings-admin"><svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/></svg><span>${ar?'الحجوزات الواردة':'Bookings'}</span></a>
+          <a class="fs3-nav-it ${activeRoute==='/bookings-admin'?'on':''}" href="#/bookings-admin"><svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/></svg><span>${ar?'الحجوزات الواردة':'Bookings'}</span><span class="ss-bk-badge ${getAdminUpdatesCount()>0?'is-lit':''}" style="display:${getAdminUpdatesCount()>0?'inline-flex':'none'}" aria-label="${ar?'حجوزات جديدة قيد الانتظار':'Pending bookings'}">${getAdminUpdatesCount()}</span></a>
           <a class="fs3-nav-it ${activeRoute==='/sessions'?'on':''}" href="#/sessions"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>${ar?'غرف الجلسات المباشرة':'Live Rooms'}</span></a>
           <a class="fs3-nav-it ${activeRoute==='/recordings'?'on':''}" href="#/recordings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg><span>${ar?'التسجيلات':'Recordings'}</span></a>
           <div class="fs3-nav-sep">${ar?'المستخدمون':'Members'}</div>
@@ -4117,24 +4117,32 @@ ${renderComprehensivePrivacyHtml(false)}
         const accessToken = params.get('access_token') || '';
         const refreshToken = params.get('refresh_token') || '';
         if (!accessToken){ location.hash = '#/login'; return; }
+        try { if (window.history && history.replaceState) history.replaceState(null, '', location.pathname + location.search + '#/complete-profile'); } catch(_e) {}
         const uRes = await sbReq('/auth/v1/user', null, accessToken, 'GET');
         const userObj = uRes && uRes.data ? uRes.data : null;
         if (!userObj || !userObj.email){ location.hash = '#/login'; return; }
         const meta = userObj.user_metadata || {};
-        let nick = meta.display_name || '';
+        let nick = meta.nickname || (meta.profile_completed ? meta.display_name : '') || '';
         let userAge = (meta.age !== undefined && meta.age !== null && meta.age !== '') ? Number(meta.age) : null;
         try {
-          const prof = await sbReq('/rest/v1/profiles?id=eq.' + encodeURIComponent(userObj.id) + '&select=display_name,age', null, accessToken, 'GET');
-          if (prof.data && prof.data[0]){
-            if (prof.data[0].display_name) nick = prof.data[0].display_name;
+          const prof = await sbReq('/rest/v1/profiles?id=eq.' + encodeURIComponent(userObj.id) + '&select=nickname,display_name,age', null, accessToken, 'GET');
+          if (prof && Array.isArray(prof.data) && prof.data[0]){
+            if (prof.data[0].nickname) nick = prof.data[0].nickname;
+            else if (prof.data[0].display_name && meta.profile_completed) nick = prof.data[0].display_name;
             if (prof.data[0].age !== undefined && prof.data[0].age !== null) userAge = Number(prof.data[0].age);
           }
         } catch(_e) {}
-        if (nick && userAge !== null && !isNaN(userAge)){
-          setSession({ id: userObj.id, email: userObj.email, name: nick, role: meta.role || 'member', age: userAge, token: accessToken, refresh_token: refreshToken });
+        const cached = getGoogleProfilesCache()[String(userObj.email || '').toLowerCase()];
+        if ((!nick || userAge === null || isNaN(userAge)) && cached && cached.name && cached.age !== undefined && cached.age !== null){
+          nick = nick || cached.name;
+          if (userAge === null || isNaN(userAge)) userAge = Number(cached.age);
+        }
+        const roleVal = isEmailAdmin(userObj.email) ? 'admin' : (meta.role || 'member');
+        if (nick && userAge !== null && !isNaN(userAge) && userAge >= 5 && userAge <= 120){
+          setSession({ id: userObj.id, email: userObj.email, name: nick, role: roleVal, age: userAge, token: accessToken, refresh_token: refreshToken, needsProfile: false });
           location.hash = '#/dashboard';
         } else {
-          setSession({ id: userObj.id, email: userObj.email, name: '', role: 'member', age: null, token: accessToken, refresh_token: refreshToken, needsProfile: true });
+          setSession({ id: userObj.id, email: userObj.email, name: '', role: roleVal, age: null, token: accessToken, refresh_token: refreshToken, needsProfile: true });
           location.hash = '#/complete-profile';
         }
       } catch(_e) {
@@ -4713,7 +4721,7 @@ syncAdminsFromServer(true);
           <div style="display:flex;gap:.45rem;flex-wrap:wrap">
             <a class="btn btn-ghost btn-sm" href="#/room?${escapeHtml(s.id)}">${ar ? 'دخول الغرفة الصوتية' : 'Open Audio Room'}</a>
             <button type="button" class="btn btn-soft btn-sm" data-adm-end-sid="${escapeHtml(s.id)}">${ended ? (ar ? 'إعادة فتح' : 'Reopen') : (ar ? 'إنهاء الجلسة' : 'End Session')}</button>
-            <button type="button" class="btn btn-primary btn-sm" data-adm-del="${escapeHtml(s.id)}">${ar ? 'حذف' : 'Delete'}</button>
+            <button type="button" class="btn btn-danger btn-sm" data-adm-del="${escapeHtml(s.id)}">🗑️ ${ar ? 'حذف' : 'Delete'}</button>
           </div>
         </div>
         ${fbHtml}
@@ -4755,7 +4763,10 @@ syncAdminsFromServer(true);
         <div class="card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:1rem;flex-wrap:wrap">
             <h3 style="margin:0">${ar ? 'المواعيد الحالية' : 'Current Sessions'} (${SESSIONS_DATA.length})</h3>
-            <button type="button" class="btn btn-ghost btn-sm" id="admRefreshBtn">${ar ? 'تحديث من قاعدة البيانات' : 'Refresh from DB'}</button>
+            <div style="display:flex;gap:.45rem;flex-wrap:wrap">
+              ${isSuperAdmin(getSession() || u) ? `<a class="btn btn-soft btn-sm" href="#/recordings">🎙️ ${ar ? 'إدارة وحذف التسجيلات' : 'Manage Recordings'}</a>` : ''}
+              <button type="button" class="btn btn-ghost btn-sm" id="admRefreshBtn">${ar ? 'تحديث من قاعدة البيانات' : 'Refresh from DB'}</button>
+            </div>
           </div>
           <div id="admList">${rows || `<p style="color:var(--ink-soft)">${ar ? 'لا توجد جلسات حاليًا.' : 'No sessions yet.'}</p>`}</div>
         </div>
@@ -4774,7 +4785,7 @@ syncAdminsFromServer(true);
         <div style="display:flex;gap:.45rem;flex-wrap:wrap">
           <button type="button" class="btn btn-sm" style="background:#16a34a;color:#fff;border-color:#16a34a" data-adm-bid="${escapeHtml(b.id)}" data-adm-status="accepted">${ar ? 'قبول' : 'Accept'}</button>
           <button type="button" class="btn btn-sm" style="background:#dc2626;color:#fff;border-color:#dc2626" data-adm-bid="${escapeHtml(b.id)}" data-adm-status="rejected">${ar ? 'رفض' : 'Reject'}</button>
-          <button type="button" class="btn btn-primary btn-sm" data-adm-del-booking="${escapeHtml(b.id)}">${ar ? 'حذف' : 'Delete'}</button>
+          <button type="button" class="btn btn-danger btn-sm" data-adm-del-booking="${escapeHtml(b.id)}">🗑️ ${ar ? 'حذف' : 'Delete'}</button>
         </div>
       </div>`;
     }).join('');
@@ -4811,7 +4822,7 @@ syncAdminsFromServer(true);
         <div style="display:flex;gap:.45rem;flex-wrap:wrap">
           <button type="button" class="btn btn-sm" style="background:#16a34a;color:#fff;border-color:#16a34a" data-adm-bid="${escapeHtml(b.id)}" data-adm-status="accepted">${ar ? 'قبول' : 'Accept'}</button>
           <button type="button" class="btn btn-sm" style="background:#dc2626;color:#fff;border-color:#dc2626" data-adm-bid="${escapeHtml(b.id)}" data-adm-status="rejected">${ar ? 'رفض' : 'Reject'}</button>
-          <button type="button" class="btn btn-primary btn-sm" data-adm-del-booking="${escapeHtml(b.id)}">${ar ? 'حذف' : 'Delete'}</button>
+          <button type="button" class="btn btn-danger btn-sm" data-adm-del-booking="${escapeHtml(b.id)}">🗑️ ${ar ? 'حذف' : 'Delete'}</button>
         </div>
       </div>`;
     }).join('');
@@ -4889,7 +4900,7 @@ syncAdminsFromServer(true);
           <div style="display:flex;gap:.45rem;flex-wrap:wrap">
             <button type="button" class="btn btn-soft btn-sm" data-adm-reply-sup="${escapeHtml(m.id)}">${ar ? (rep ? 'تعديل الرد' : 'رد') : (rep ? 'Edit Reply' : 'Reply')}</button>
             ${!read ? `<button type="button" class="btn btn-ghost btn-sm" data-adm-read-sup="${escapeHtml(m.id)}">${ar ? 'تمييز كمقروء' : 'Mark Read'}</button>` : ''}
-            ${!rep ? `<button type="button" class="btn btn-primary btn-sm" data-adm-del-sup="${escapeHtml(m.id)}">${ar ? 'حذف' : 'Delete'}</button>` : ''}
+            ${(!rep || isSuperAdmin(u)) ? `<button type="button" class="btn btn-danger btn-sm" data-adm-del-sup="${escapeHtml(m.id)}">🗑️ ${ar ? 'حذف' : 'Delete'}</button>` : ''}
           </div>
         </div>
         ${replyForm}
@@ -4945,7 +4956,7 @@ syncAdminsFromServer(true);
           <div style="font-size:.85rem;color:var(--ink-soft);margin-top:.15rem">${escapeHtml(a.email)}</div>
           ${dt ? `<div style="font-size:.8rem;color:var(--ink-soft);margin-top:.15rem">${ar ? 'أضيف في:' : 'Added:'} ${escapeHtml(dt)}${addedByClean ? ` · ${ar ? 'بواسطة:' : 'by:'} ${escapeHtml(addedByClean)}` : ''}</div>` : ''}
         </div>
-        <button type="button" class="btn btn-primary btn-sm" data-adm-remove-email="${escapeHtml(String(a.email).toLowerCase())}">${ar ? 'إزالة' : 'Remove'}</button>
+        <button type="button" class="btn btn-danger btn-sm" data-adm-remove-email="${escapeHtml(String(a.email).toLowerCase())}">🗑️ ${ar ? 'حذف' : 'Remove'}</button>
       </div>`;
     }).join('');
     const body = `
@@ -5099,31 +5110,47 @@ syncAdminsFromServer(true);
     connected: false, connecting: false, listenOnly: false,
     audioCtx: null, analyser: null, meterRaf: null, statusMsg: ''
   };
-  const __ssRec = { rc:null, dest:null, mr:null, chunks:[], t0:0, srcs:{}, mime:'' };
+  const __ssRec = { rc:null, dest:null, mr:null, chunks:[], t0:0, srcs:{}, mime:'', stopPromise:null, resolveStop:null };
 function isRoomRecording(){ return !!__ssRoom.recording || Object.values(__ssRoom.recPeers || {}).some(Boolean); }
 function recAttachLocal(){ try { if (!__ssRec.rc || !__ssRoom.stream) return; const tr = __ssRoom.stream.getAudioTracks(); if (!tr.length) return; if (__ssRec.srcs.local){ try { __ssRec.srcs.local.disconnect(); } catch(_e) {} } const n = __ssRec.rc.createMediaStreamSource(new MediaStream([tr[0]])); n.connect(__ssRec.dest); __ssRec.srcs.local = n; } catch(_e) {} }
 function recAttachRemote(id, stream){ try { if (!__ssRec.rc || !stream || !stream.getAudioTracks().length) return; if (__ssRec.srcs[id]){ try { __ssRec.srcs[id].disconnect(); } catch(_e) {} } const n = __ssRec.rc.createMediaStreamSource(stream); n.connect(__ssRec.dest); __ssRec.srcs[id] = n; } catch(_e) {} }
 function __recGuard(e){ e.preventDefault(); e.returnValue = ''; }
 function recStartSegment(){
 const rc = __ssRec.rc, dest = __ssRec.dest;
-const chunks = [], t0 = Date.now(), sid = __ssRoom.roomId, part = (__ssRec.part = (__ssRec.part || 0) + 1);
+const chunks = [], t0 = Date.now(), sid = __ssRoom.roomId;
+__ssRec.chunks = chunks;
+__ssRec.t0 = t0;
+__ssRec.sid = sid;
 const mr = new MediaRecorder(dest.stream, __ssRec.mime ? { mimeType: __ssRec.mime, audioBitsPerSecond: 48000 } : {});
 mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-mr.onstop = () => {
-const dur = Math.round((Date.now() - t0) / 1000);
+mr.onstop = async () => {
+const dur = Math.max(1, Math.round((Date.now() - t0) / 1000));
 const blob = new Blob(chunks, { type: __ssRec.mime || 'audio/webm' });
-blob.__part = part;
-if (dur >= 5 && blob.size) uploadRecording(blob, sid, dur);
-if (!__ssRoom.recording){ try { rc.close(); } catch(_e) {} }
+try {
+if (blob.size > 0 && sid){
+await uploadRecording(blob, sid, dur);
+}
+} catch(_err) {
+console.error('onstop upload error', _err);
+} finally {
+try { if (rc && rc.state !== 'closed') rc.close(); } catch(_e) {}
+if (typeof __ssRec.resolveStop === 'function'){
+const fn = __ssRec.resolveStop;
+__ssRec.resolveStop = null;
+__ssRec.stopPromise = null;
+fn();
+}
+}
 };
-mr.start(5000);
+// Record the entire session into ONE continuous audio file (no segment splitting)
+mr.start(2000);
 __ssRec.mr = mr;
 }
-window.FS_RECORDING_ENABLED = false;
+window.FS_RECORDING_ENABLED = true;
 function startRoomRecording(){
 const ar = lang === 'ar';
 if (!window.FS_RECORDING_ENABLED){
-  showToast(ar ? 'تم تعطيل التسجيل الصوتي مؤقتًا لحين استيفاء الموافقة الصريحة وضمانات حماية القاصرين.' : 'Audio recording is technically disabled pending verified informed consent & minor safeguards.');
+  showToast(ar ? 'تم تعطيل التسجيل الصوتي مؤقتًا.' : 'Audio recording is temporarily disabled.');
   return;
 }
 if (__ssRoom.recording) return;
@@ -5132,27 +5159,40 @@ try {
 const AC = window.AudioContext || window.webkitAudioContext;
 const rc = new AC(); if (rc.state === 'suspended') rc.resume();
 const dest = rc.createMediaStreamDestination();
-Object.assign(__ssRec, { rc, dest, srcs: {}, part: 0, mime: ['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '' });
+Object.assign(__ssRec, { rc, dest, srcs: {}, part: 1, stopPromise: null, resolveStop: null, mime: ['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '' });
 recStartSegment();
 recAttachLocal();
 document.querySelectorAll('#roomAudios audio').forEach(a => recAttachRemote(a.id, a.srcObject));
 __ssRoom.recording = true;
-clearInterval(__ssRec.rot);
-__ssRec.rot = setInterval(() => { if (!__ssRoom.recording) return; const old = __ssRec.mr; recStartSegment(); try { old.stop(); } catch(_e) {} }, 10 * 60 * 1000);
+clearInterval(__ssRec.rot); __ssRec.rot = null;
 window.addEventListener('beforeunload', __recGuard);
 sendRoomSig({ kind: 'rec', from: __ssRoom.peerId, on: true });
 updateLiveRoomUI();
 } catch(_e) { __ssRoom.recording = false; showToast(ar ? 'تعذّر بدء التسجيل.' : 'Could not start recording.'); updateLiveRoomUI(); }
 }
 function stopRoomRecording(){
-if (!__ssRoom.recording) return;
+if (__ssRec.stopPromise) return __ssRec.stopPromise;
+if (!__ssRoom.recording) return Promise.resolve();
 __ssRoom.recording = false;
-clearInterval(__ssRec.rot);
+clearInterval(__ssRec.rot); __ssRec.rot = null;
 window.removeEventListener('beforeunload', __recGuard);
-sendRoomSig({ kind: 'rec', from: __ssRoom.peerId, on: false });
+try { sendRoomSig({ kind: 'rec', from: __ssRoom.peerId, on: false }); } catch(_e) {}
 const mr = __ssRec.mr;
-if (mr && mr.state !== 'inactive'){ try { mr.stop(); } catch(_e) {} } else { try { __ssRec.rc.close(); } catch(_e) {} }
 updateLiveRoomUI();
+if (mr && mr.state !== 'inactive'){
+__ssRec.stopPromise = new Promise(resolve => {
+__ssRec.resolveStop = resolve;
+setTimeout(() => { if (__ssRec.resolveStop){ const fn = __ssRec.resolveStop; __ssRec.resolveStop = null; __ssRec.stopPromise = null; fn(); } }, 25000);
+});
+try { mr.requestData && mr.requestData(); } catch(_e) {}
+try { mr.stop(); } catch(_e) {
+if (__ssRec.resolveStop){ const fn = __ssRec.resolveStop; __ssRec.resolveStop = null; __ssRec.stopPromise = null; fn(); }
+}
+return __ssRec.stopPromise;
+} else {
+try { if (__ssRec.rc && __ssRec.rc.state !== 'closed') __ssRec.rc.close(); } catch(_e) {}
+return Promise.resolve();
+}
 }
 function evalRecorder(){
 if (!window.FS_RECORDING_ENABLED) return;
@@ -5190,15 +5230,17 @@ const r = await fetch(SUPABASE_URL + '/storage/v1/object/recordings/' + path, { 
 if (!r.ok){ const jj = await r.json().catch(() => ({})); throw new Error('storage ' + r.status + ': ' + (jj.message || jj.error || '')); }
 blob.__path = path;
 }
-const m = await sbReq('/rest/v1/session_recordings', { session_id: sid, session_title: (ses.title_ar || ses.title_en || sid) + (blob.__part > 1 ? (ar ? ' (جزء ' + blob.__part + ')' : ' (part ' + blob.__part + ')') : ''), host_email: isAdminUser(sess) ? String(sess.email || '').toLowerCase() : '', duration_sec: dur, file_path: path, mime: blob.type || 'audio/webm' }, tok, 'POST_MINIMAL');
+const m = await sbReq('/rest/v1/session_recordings', { session_id: sid, session_title: (ses.title_ar || ses.title_en || sid), host_email: isAdminUser(sess) ? String(sess.email || '').toLowerCase() : '', duration_sec: dur, file_path: path, mime: blob.type || 'audio/webm' }, tok, 'POST_MINIMAL');
 if (m && m.error) throw new Error('table: ' + ((m.error && m.error.message) || JSON.stringify(m.error)));
-showToast(ar ? 'تم حفظ تسجيل الجلسة.' : 'Session recording saved.');
+try { if (typeof notifyLiveSync === 'function') notifyLiveSync('recordings'); } catch(_e) {}
+try { if (typeof sendRoomSig === 'function' && __ssRoom && __ssRoom.connected) sendRoomSig({ kind: 'recording_saved', sid: sid }); } catch(_e) {}
+showToast(ar ? 'تم حفظ تسجيل الجلسة بالكامل ونشره في قسم تسجيلات الجلسات.' : 'Full session recording saved and published in Session Recordings.');
 } catch(_e) { console.error('recording upload', _e); showRecFallback(blob, sid, dur, String((_e && _e.message) || _e)); }
 }
 function updateRecBanner(){
 const b = document.getElementById('recBanner'); if (b) b.style.display = isRoomRecording() ? 'flex' : 'none';
 const rb = document.getElementById('recBtn');
-if (rb){ const ar = lang === 'ar'; rb.disabled = !!__ssRoom.recording; rb.textContent = __ssRoom.recording ? (ar ? '● جارٍ التسجيل (إجباري)' : '● Recording (mandatory)') : (ar ? '● بدء التسجيل (إجباري)' : '● Start recording (mandatory)'); }
+if (rb){ const ar = lang === 'ar'; rb.disabled = !!__ssRoom.recording; rb.textContent = __ssRoom.recording ? (ar ? '● جارٍ تسجيل الجلسة بالكامل' : '● Recording full session') : (ar ? '● بدء تسجيل الجلسة بالكامل' : '● Start full session recording'); }
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#recBtn'); if (b && !__ssRoom.recording) startRoomRecording(); });
 function leaveLiveAudioRoom(){
@@ -6032,7 +6074,7 @@ delete __ssRoom.peers[sig.from];
         <div class="row" style="gap:.5rem;flex-wrap:wrap">${isHost ? `<button class="btn btn-soft btn-sm" id="endRoomBtn" data-end-sid="${escapeHtml(s.id)}" type="button" ${isSessionEnded(s.id)?'disabled':''}>${isSessionEnded(s.id) ? (ar ? 'تم إنهاء الجلسة ✓' : 'Session Ended ✓') : (ar ? 'إنهاء الجلسة' : 'End Session')}</button>` : ''}${(isSessionEnded(s.id) && MY_BOOKINGS[s.id] === 'accepted' && !isHost) ? (hasUserRatedSession(s.id) ? `<button class="btn btn-soft btn-sm" type="button" disabled>✓ ${ar?'تم تقييم الجلسة':'Session Rated'}</button>` : `<button class="btn btn-primary btn-sm" data-fb-sid="${escapeHtml(s.id)}" type="button">⭐ ${ar?'تقييم الجلسة':'Rate Session'}</button>`) : ''}<a class="btn btn-danger btn-sm" id="leaveRoomBtn" href="#/sessions">${t('appRoom.leave')}</a></div>
       </div>
       <div id="recBanner" style="display:${isRoomRecording()?'flex':'none'};align-items:center;gap:.5rem;margin-top:.8rem;padding:.55rem .9rem;border-radius:12px;background:rgba(220,38,38,.18);border:1px solid #ef4444;color:#fecaca;font-weight:700;max-width:520px"><span style="width:10px;height:10px;border-radius:50%;background:#ef4444;animation:ssRec 1s infinite"></span>${ar ? 'هذه الجلسة قيد التسجيل.' : 'This session is being recorded.'}</div>
-${isAdminUser(u) ? `<button class="btn btn-soft btn-sm" id="recBtn" type="button" disabled style="margin-top:.7rem;opacity:.7;cursor:not-allowed">${ar ? '🔒 التسجيل الصوتي معطّل حاليًا (بانتظار الموافقة الصريحة وضمانات القاصرين)' : '🔒 Audio recording disabled (pending consent & minor safeguards)'}</button>` : ''}
+${isAdminUser(u) ? `<button class="btn btn-soft btn-sm" id="recBtn" type="button" style="margin-top:.7rem">${__ssRoom.recording ? (ar ? '● جارٍ تسجيل الجلسة بالكامل' : '● Recording full session') : (ar ? '● بدء تسجيل الجلسة بالكامل' : '● Start full session recording')}</button>` : ''}
 <div class="row" style="margin-top:1rem;gap:.75rem;flex-wrap:wrap">
 <button class="btn btn-primary" id="joinAudioBtn" data-room-id="${escapeHtml(s.id)}" type="button">${ar ? 'انضمام بالمايكروفون (صوت مباشر)' : 'Join with Microphone (Live Audio)'}</button>
         <button class="btn btn-soft" id="joinListenBtn" data-room-id="${escapeHtml(s.id)}" type="button">${ar ? 'دخول للاستماع فقط' : 'Join Listen-Only'}</button>
@@ -6072,7 +6114,7 @@ ${isAdminUser(u) ? `<button class="btn btn-soft btn-sm" id="recBtn" type="button
         <button class="btn btn-soft" id="toggleHand" type="button">${handRaised ? t('appRoom.handDown') : t('appRoom.hand')}</button>
         ${isHost ? `<button class="btn btn-soft" id="muteAllBtn" type="button" disabled>${ar ? 'كتم الجميع' : 'Mute All'}</button>` : ''}
       </div>
-      <div class="room-note">${ar ? 'الصوت مباشر عبر WebRTC. التسجيل الصوتي معطّل افتراضيًا وتقنيًا لحين استيفاء الموافقة الصريحة من جميع الأطراف وضمانات القاصرين.' : 'Live WebRTC audio. Audio recording is disabled by default until multi-party consent and minor safeguards are verified.'}</div>
+      <div class="room-note">${ar ? 'الصوت مباشر عبر WebRTC. يتم تسجيل الجلسة بالكامل في ملف واحد ويُرفع تلقائيًا في قسم «تسجيلات الجلسات» للجميع فور إنهاء المشرف للجلسة.' : 'Live WebRTC audio. The entire session is recorded into a single file and published to Session Recordings for everyone when the supervisor ends the session.'}</div>
     </div></div>`;
   }
 
@@ -6080,19 +6122,59 @@ ${isAdminUser(u) ? `<button class="btn btn-soft btn-sm" id="recBtn" type="button
 const u = getDisplayUser();
 if (!u){ location.hash = '#/login'; return ''; }
 const ar = lang === 'ar';
+const isOwner = isSuperAdmin(getSession() || u);
 setTimeout(loadRecordings, 0);
-return appShell('/recordings', ar ? 'تسجيلات الجلسات' : 'Session Recordings', `<div class="fs3-notice warn" style="margin-bottom:1rem"><strong>🔒 ${ar ? 'سياسة التسجيل والخصوصية:' : 'Recording & Privacy Policy:'}</strong> ${ar ? 'التسجيل الصوتي التلقائي معطّل حاليًا تقنيًا لحماية خصوصية المشاركين وخصوصًا القاصرين.' : 'Automatic audio recording is technically disabled to protect participants (especially minors).'}</div><div id="recList" style="margin-top:1rem"><p style="color:var(--ink-soft)">${ar ? 'جارٍ التحميل...' : 'Loading...'}</p></div>`);
+const ownerBar = isOwner ? `<div style="display:flex;justify-content:flex-end;margin-bottom:.75rem"><button type="button" class="btn btn-danger btn-sm" id="recDelAllBtn" style="display:none">🗑️ ${ar ? 'حذف جميع التسجيلات' : 'Delete All Recordings'}</button></div>` : '';
+return appShell('/recordings', ar ? 'تسجيلات الجلسات' : 'Session Recordings', `<div class="fs3-notice" style="margin-bottom:1rem"><strong>🎙️ ${ar ? 'تسجيلات الجلسات الكاملة:' : 'Full Session Recordings:'}</strong> ${ar ? 'ينزل تسجيل كل جلسة بالكامل هنا تلقائيًا للجميع بعد إنهاء المشرف للجلسة.' : 'Each full session recording automatically appears here for everyone after the supervisor ends the session.'}</div>${ownerBar}<div id="recList" style="margin-top:1rem"><p style="color:var(--ink-soft)">${ar ? 'جارٍ التحميل...' : 'Loading...'}</p></div>`);
+}
+async function deleteRecordingItem(recId, filePath, tok){
+  if (filePath){
+    try {
+      await fetch(SUPABASE_URL + '/storage/v1/object/recordings/' + filePath, { method: 'DELETE', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + tok } });
+    } catch(_e) {}
+  }
+  return sbReq('/rest/v1/session_recordings?id=eq.' + encodeURIComponent(String(recId)), null, tok, 'DELETE');
 }
 async function loadRecordings(){
 const box = document.getElementById('recList'); if (!box) return;
 const ar = lang === 'ar'; const sess = getSession(); if (!sess) return;
+const isOwner = isSuperAdmin(sess);
 let data = null, error = null;
 try { const rr = await sbReq('/rest/v1/session_recordings?select=*&order=created_at.desc', null, sess.token, 'GET'); data = rr.data; error = rr.error; } catch(_e) { error = true; }
+const delAllBtn = document.getElementById('recDelAllBtn');
+if (delAllBtn){
+  delAllBtn.style.display = (isOwner && Array.isArray(data) && data.length > 0) ? 'inline-flex' : 'none';
+  delAllBtn.onclick = async () => {
+    if (!Array.isArray(data) || !data.length) return;
+    if (!confirm(ar ? 'هل أنت متأكد من حذف جميع تسجيلات الجلسات نهائيًا؟' : 'Delete all session recordings permanently?')) return;
+    delAllBtn.disabled = true;
+    const tok = (getSession() || {}).token;
+    let fails = 0;
+    for (const r of data){
+      const res = await deleteRecordingItem(r.id, r.file_path, tok);
+      if (res && res.error) fails++;
+    }
+    showToast(fails ? (ar ? 'تم حذف معظم التسجيلات مع تعذر بعض العناصر.' : 'Some recordings could not be deleted.') : (ar ? 'تم حذف جميع التسجيلات.' : 'All recordings deleted.'));
+    loadRecordings();
+  };
+}
 if (error || !Array.isArray(data)){ box.innerHTML = `<p style="color:var(--ink-soft)">${ar ? 'تعذّر تحميل التسجيلات.' : 'Could not load recordings.'}</p>`; return; }
 if (!data.length){ box.innerHTML = `<p style="color:var(--ink-soft)">${ar ? 'لا توجد تسجيلات بعد.' : 'No recordings yet.'}</p>`; return; }
-box.innerHTML = data.map(r => { const dt = r.created_at ? new Date(r.created_at).toLocaleString(ar ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : ''; const mins = Math.max(1, Math.round((r.duration_sec || 0) / 60));
-return `<div class="card" style="margin-bottom:.8rem" data-rec-id="${escapeHtml(r.id)}"><div style="display:flex;justify-content:space-between;gap:.6rem;flex-wrap:wrap;align-items:center"><div><strong>${escapeHtml(r.session_title || r.session_id)}</strong><div style="font-size:.86rem;color:var(--ink-soft)">${escapeHtml(dt)} · ${mins} ${ar ? 'دقيقة' : 'min'}</div></div><div style="display:flex;gap:.45rem"><button type="button" class="btn btn-primary btn-sm" data-rec-play="${escapeHtml(r.file_path)}">${ar ? 'تشغيل' : 'Play'}</button></div></div><div class="rec-player"></div></div>`; }).join('');
+box.innerHTML = data.map(r => { const dt = r.created_at ? new Date(r.created_at).toLocaleString(ar ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : ''; const sec = Number(r.duration_sec || 0); const durLabel = sec >= 60 ? (Math.floor(sec / 60) + ' ' + (ar ? 'دقيقة' : 'min') + (sec % 60 ? (' ' + (sec % 60) + ' ' + (ar ? 'ثانية' : 's')) : '')) : (Math.max(1, sec) + ' ' + (ar ? 'ثانية' : 'sec'));
+const delBtn = isOwner ? `<button type="button" class="btn btn-danger btn-sm" data-rec-del="${escapeHtml(r.id)}" data-rec-path="${escapeHtml(r.file_path || '')}">🗑️ ${ar ? 'حذف' : 'Delete'}</button>` : '';
+return `<div class="card" style="margin-bottom:.8rem" data-rec-id="${escapeHtml(r.id)}"><div style="display:flex;justify-content:space-between;gap:.6rem;flex-wrap:wrap;align-items:center"><div><strong>${escapeHtml(r.session_title || r.session_id)}</strong><div style="font-size:.86rem;color:var(--ink-soft)">${escapeHtml(dt)} · ${escapeHtml(durLabel)}</div></div><div style="display:flex;gap:.45rem;flex-wrap:wrap"><button type="button" class="btn btn-primary btn-sm" data-rec-play="${escapeHtml(r.file_path)}">${ar ? 'تشغيل' : 'Play'}</button>${delBtn}</div></div><div class="rec-player"></div></div>`; }).join('');
 box.onclick = async ev => {
+const del = ev.target.closest('[data-rec-del]');
+if (del && isOwner){
+  if (!confirm(ar ? 'هل أنت متأكد من حذف هذا التسجيل نهائيًا؟' : 'Delete this recording permanently?')) return;
+  del.disabled = true;
+  const tok = (getSession() || {}).token;
+  const res = await deleteRecordingItem(del.getAttribute('data-rec-del'), del.getAttribute('data-rec-path'), tok);
+  if (res && res.error){ showToast(res.error.message || (ar ? 'تعذّر حذف التسجيل.' : 'Could not delete recording.')); del.disabled = false; return; }
+  showToast(ar ? 'تم حذف التسجيل.' : 'Recording deleted.');
+  loadRecordings();
+  return;
+}
 const p = ev.target.closest('[data-rec-play]');
 const tok0 = (getSession() || {}).token;
 if (p){
@@ -8227,6 +8309,15 @@ function renderAssistant(){
       }
     };
 
+    function ssCleanSpeechText(raw){
+      return String(raw || '')
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ' ')
+        .replace(/https?:\/\/\S+/gi, ' ')
+        .replace(/[*_#`~<>\[\]{}|]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
     function ssExtractReadableText(el){
       if (!el) return '';
       const clone = el.cloneNode(true);
@@ -8235,34 +8326,70 @@ function renderAssistant(){
       if (blocks.length){
         const lines = [];
         blocks.forEach(b => {
-          const t = (b.innerText || b.textContent || '').replace(/\s+/g, ' ').trim();
+          const t = ssCleanSpeechText(b.innerText || b.textContent || '');
           if (t) lines.push(t);
         });
         const joined = lines.join('. ').trim();
         if (joined) return joined;
       }
-      return (clone.innerText || clone.textContent || '').replace(/\s+/g, ' ').trim();
+      return ssCleanSpeechText(clone.innerText || clone.textContent || '');
+    }
+
+    function ssSplitSpeechChunks(text, maxLen){
+      const limit = maxLen || 140;
+      const clean = ssCleanSpeechText(text);
+      if (!clean) return [];
+      const sentences = clean.replace(/([.!؟?،؛:\n])\s*/g, '$1\n').split(/\n+/).map(s => s.trim()).filter(Boolean);
+      const chunks = [];
+      let cur = '';
+      const pushLong = (str) => {
+        const words = str.split(/\s+/);
+        let part = '';
+        for (const w of words){
+          if ((part + ' ' + w).trim().length > limit){
+            if (part) chunks.push(part);
+            part = w.slice(0, limit);
+          } else {
+            part = part ? (part + ' ' + w) : w;
+          }
+        }
+        if (part) chunks.push(part);
+      };
+      for (const s of sentences){
+        if (s.length > limit){
+          if (cur){ chunks.push(cur); cur = ''; }
+          pushLong(s);
+        } else if ((cur + ' ' + s).trim().length > limit){
+          if (cur) chunks.push(cur);
+          cur = s;
+        } else {
+          cur = cur ? (cur + ' ' + s) : s;
+        }
+      }
+      if (cur) chunks.push(cur);
+      return chunks;
     }
 
     function ssPickVoice(isAr){
       __ssLoadVoices();
       const voices = __ssVoicesCache || [];
       if (!voices.length) return null;
-      const prefix = isAr ? 'ar' : 'en';
-      const exact = isAr ? ['ar-eg', 'ar-sa', 'ar-ae', 'ar'] : ['en-us', 'en-gb', 'en'];
+      const exact = isAr
+        ? ['ar-eg', 'ar-sa', 'ar-ae', 'ar-xa', 'ar-001', 'ar-jo', 'ar-lb', 'ar']
+        : ['en-us', 'en-gb', 'en'];
       for (const p of exact){
         const hit = voices.find(v => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith(p));
         if (hit) return hit;
       }
-      return voices.find(v => v.lang && v.lang.toLowerCase().startsWith(prefix)) || null;
+      if (isAr){
+        const byName = voices.find(v => /arabic|عرب|tarik|laila|maged|hoda|shakir|salma|naayf|zeina/i.test(v.name || ''));
+        if (byName) return byName;
+      }
+      return null;
     }
 
     function ssSpeakContainer(btn, targetEl){
       const ar = (typeof lang !== 'undefined' ? lang : 'ar') === 'ar';
-      if (!('speechSynthesis' in window)){
-        if (typeof showToast === 'function') showToast(ar ? 'المتصفح لا يدعم القراءة الصوتية.' : 'Speech synthesis is not supported in this browser.');
-        return;
-      }
       if (__ssTtsBtnActive === btn){
         window.ssStopReadAloud();
         return;
@@ -8279,22 +8406,13 @@ function renderAssistant(){
       btn.classList.add('playing');
       btn.textContent = ar ? '⏹ إيقاف الاستماع' : '⏹ Stop Listening';
 
-      const useAr = ar;
-      const voice = ssPickVoice(useAr);
-      const langCode = (voice && voice.lang) ? voice.lang : (useAr ? 'ar-EG' : 'en-US');
-
-      const rawParts = text.split(/(?<=[.!؟?،\n])\s+/);
-      const chunks = [];
-      let cur = '';
-      rawParts.forEach(p => {
-        if ((cur + ' ' + p).length > 155){
-          if (cur.trim()) chunks.push(cur.trim());
-          cur = p;
-        } else {
-          cur = cur ? (cur + ' ' + p) : p;
-        }
-      });
-      if (cur.trim()) chunks.push(cur.trim());
+      const textHasAr = /[\u0600-\u06FF]/.test(text);
+      const useAr = textHasAr || ar;
+      const chunks = ssSplitSpeechChunks(text, 140);
+      if (!chunks.length){
+        window.ssStopReadAloud();
+        return;
+      }
 
       const playAudioChunks = (startIdx) => {
         let idx = startIdx || 0;
@@ -8305,64 +8423,104 @@ function renderAssistant(){
             return;
           }
           const q = chunks[idx++];
-          const tl = useAr ? 'ar' : 'en';
-          const url = 'https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=' + tl + '&q=' + encodeURIComponent(q);
-          const aud = new Audio(url);
-          aud.playbackRate = 1.22;
-          try { aud.preservesPitch = true; } catch(_p) {}
-          __ssTtsAudio = aud;
-          aud.onended = () => { if (myToken === __ssTtsQueueToken) nextAudio(); };
-          aud.onerror = () => {
+          const chunkIsAr = /[\u0600-\u06FF]/.test(q) || useAr;
+          const tl = chunkIsAr ? 'ar' : 'en';
+          const urls = [
+            'https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=' + tl + '&q=' + encodeURIComponent(q),
+            'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=' + tl + '&q=' + encodeURIComponent(q)
+          ];
+          const tryUrl = (ui) => {
             if (myToken !== __ssTtsQueueToken) return;
-            window.ssStopReadAloud();
-            if (typeof showToast === 'function') showToast(ar ? 'تعذر تشغيل الصوت العربي على هذا المتصفح.' : 'Could not play audio on this browser.');
-          };
-          aud.play().catch(() => {
-            if (myToken === __ssTtsQueueToken){
+            if (ui >= urls.length){
               window.ssStopReadAloud();
-              if (typeof showToast === 'function') showToast(ar ? 'تعذر تشغيل الصوت على هذا المتصفح.' : 'Could not play audio on this browser.');
+              if (typeof showToast === 'function') showToast(ar ? 'تعذر تشغيل الصوت العربي على هذا المتصفح. جرّب Chrome أو تأكد من الاتصال بالإنترنت.' : 'Could not play audio on this browser.');
+              return;
             }
-          });
+            const aud = new Audio();
+            aud.referrerPolicy = 'no-referrer';
+            aud.src = urls[ui];
+            aud.playbackRate = 1.0;
+            try { aud.preservesPitch = true; } catch(_p) {}
+            __ssTtsAudio = aud;
+            aud.onended = () => { if (myToken === __ssTtsQueueToken) nextAudio(); };
+            aud.onerror = () => { if (myToken === __ssTtsQueueToken) tryUrl(ui + 1); };
+            aud.play().catch(() => { if (myToken === __ssTtsQueueToken) tryUrl(ui + 1); });
+          };
+          tryUrl(0);
         };
         nextAudio();
       };
 
-      // If browser has no matching voice (common for Arabic on Windows/Linux), use Audio TTS directly!
-      if (!voice){
+      if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined'){
         playAudioChunks(0);
         return;
       }
 
-      let idx = 0;
-      const speakNext = () => {
+      const startWebSpeech = () => {
         if (myToken !== __ssTtsQueueToken) return;
-        if (idx >= chunks.length){
-          window.ssStopReadAloud();
+        const voice = ssPickVoice(useAr);
+        const langCode = (voice && voice.lang) ? voice.lang.replace('_', '-') : (useAr ? 'ar-SA' : 'en-US');
+
+        if (useAr && !voice){
+          playAudioChunks(0);
           return;
         }
-        const curIdx = idx;
-        const u = new SpeechSynthesisUtterance(chunks[idx++]);
-        u.lang = langCode;
-        u.voice = voice;
-        u.rate = 1.2;
-        let started = false;
-        const startGuard = setTimeout(() => {
-          if (!started && myToken === __ssTtsQueueToken){
-            try { window.speechSynthesis.cancel(); } catch(_e) {}
+
+        let idx = 0;
+        let triedNoVoice = false;
+        const speakNext = () => {
+          if (myToken !== __ssTtsQueueToken) return;
+          if (idx >= chunks.length){
+            window.ssStopReadAloud();
+            return;
+          }
+          const curIdx = idx;
+          const q = chunks[idx++];
+          const chunkIsAr = /[\u0600-\u06FF]/.test(q) || useAr;
+          const u = new SpeechSynthesisUtterance(q);
+          u.lang = chunkIsAr ? (voice && /^ar/i.test(voice.lang || '') ? voice.lang.replace('_', '-') : 'ar-SA') : (voice ? voice.lang.replace('_', '-') : langCode);
+          if (voice && !triedNoVoice && (!chunkIsAr || /^ar/i.test(voice.lang || ''))) u.voice = voice;
+          u.rate = 1.0;
+          u.pitch = 1.0;
+          let started = false;
+          const startGuard = setTimeout(() => {
+            if (!started && myToken === __ssTtsQueueToken){
+              try { window.speechSynthesis.cancel(); } catch(_e) {}
+              playAudioChunks(curIdx);
+            }
+          }, 2600);
+          u.onstart = () => { started = true; clearTimeout(startGuard); };
+          u.onend = () => { clearTimeout(startGuard); if (myToken === __ssTtsQueueToken) speakNext(); };
+          u.onerror = (ev) => {
+            clearTimeout(startGuard);
+            if (myToken !== __ssTtsQueueToken) return;
+            if (ev && (ev.error === 'interrupted' || ev.error === 'canceled')) return;
+            if (!triedNoVoice && voice){
+              triedNoVoice = true;
+              idx = curIdx;
+              setTimeout(speakNext, 60);
+              return;
+            }
+            playAudioChunks(curIdx);
+          };
+          try { if (window.speechSynthesis.paused) window.speechSynthesis.resume(); } catch(_e) {}
+          try {
+            window.speechSynthesis.speak(u);
+          } catch(_e) {
+            clearTimeout(startGuard);
             playAudioChunks(curIdx);
           }
-        }, 850);
-        u.onstart = () => { started = true; clearTimeout(startGuard); };
-        u.onend = () => { clearTimeout(startGuard); if (myToken === __ssTtsQueueToken) speakNext(); };
-        u.onerror = (ev) => {
-          clearTimeout(startGuard);
-          if (myToken !== __ssTtsQueueToken) return;
-          if (ev && ev.error === 'interrupted') return;
-          playAudioChunks(curIdx);
         };
-        window.speechSynthesis.speak(u);
+        setTimeout(speakNext, 80);
       };
-      setTimeout(speakNext, 70);
+
+      // Give browser a brief moment to populate voices on first click
+      __ssLoadVoices();
+      if (__ssVoicesCache.length){
+        startWebSpeech();
+      } else {
+        setTimeout(startWebSpeech, 180);
+      }
     }
 
     window.ssBindReadAloud = function(route){
@@ -10749,11 +10907,17 @@ function renderAssistant(){
   }
   async function endSessionById(sid, ended){
     const k = String(sid || '');
+    const ar = (typeof lang !== 'undefined' ? lang : 'ar') === 'ar';
     setSessionEndedLocal(k, ended);
+    const inThisRoom = typeof __ssRoom !== 'undefined' && __ssRoom && __ssRoom.connected && String(__ssRoom.roomId) === k;
+    if (ended && inThisRoom && __ssRoom.recording && typeof stopRoomRecording === 'function'){
+      try { if (typeof showToast === 'function') showToast(ar ? 'جارٍ حفظ ورفع تسجيل الجلسة بالكامل...' : 'Saving and uploading full session recording...'); } catch(_e) {}
+      try { await stopRoomRecording(); } catch(_e) {}
+    }
     if (typeof sendRoomSig === 'function' && typeof __ssRoom !== 'undefined' && __ssRoom && __ssRoom.connected){
       sendRoomSig({ kind: ended ? 'session_ended' : 'session_reopened', sid: k });
     }
-    if (ended && typeof leaveLiveAudioRoom === 'function' && typeof __ssRoom !== 'undefined' && __ssRoom && __ssRoom.connected && String(__ssRoom.roomId) === k){
+    if (ended && typeof leaveLiveAudioRoom === 'function' && inThisRoom){
       leaveLiveAudioRoom();
     }
     try {
@@ -10808,10 +10972,10 @@ function renderAssistant(){
       el.textContent = String(n);
       el.style.display = n > 0 ? 'inline-flex' : 'none';
     });
-    const bk = Array.isArray(BOOKINGS_DATA) ? BOOKINGS_DATA.length : 0;
     document.querySelectorAll('.ss-bk-badge').forEach(el => {
-      el.textContent = String(bk);
-      el.style.display = bk > 0 ? 'inline-flex' : 'none';
+      el.textContent = String(n);
+      el.style.display = n > 0 ? 'inline-flex' : 'none';
+      el.classList.toggle('is-lit', n > 0);
     });
   }
   function markAdminUpdatesSeen(){
@@ -13139,13 +13303,8 @@ function renderAssistant(){
         if (errEl) errEl.classList.add('sf-hidden');
         const cached = getGoogleProfilesCache()[email];
         const isRegRoute = (location.hash || '').indexOf('register') !== -1;
-        if (!isRegRoute && cached && cached.name && cached.age !== undefined && cached.age !== null){
-          setSession({ email, name: cached.name, role: isEmailAdmin(email) ? 'admin' : 'member', age: cached.age, token: '', refresh_token: '' });
-          location.hash = '#/dashboard';
-        } else {
-          setSession({ email, name: '', role: isEmailAdmin(email) ? 'admin' : 'member', age: null, token: '', refresh_token: '', needsProfile: true });
-          location.hash = '#/complete-profile';
-        }
+        setSession({ email, name: '', role: isEmailAdmin(email) ? 'admin' : 'member', age: null, token: '', refresh_token: '', needsProfile: true });
+        location.hash = '#/complete-profile';
       });
     }
     const cpForm = document.getElementById('cpForm');
@@ -13164,6 +13323,7 @@ function renderAssistant(){
       cpForm.addEventListener('submit', async e => {
         e.preventDefault();
         const ar = lang === 'ar';
+        const sess = getSession() || {};
         const ageRaw = cpAgeEl ? cpAgeEl.value.trim() : '';
         const ageV = ageRaw === '' ? NaN : Number(ageRaw);
         const nick = cpNameEl ? cpNameEl.value.trim() : '';
@@ -13173,7 +13333,7 @@ function renderAssistant(){
         if (eName) eName.classList.add('sf-hidden');
         if (cpErrEl) cpErrEl.textContent = '';
         if (isNaN(ageV) || ageV < 5 || ageV > 120){
-          if (eAge){ eAge.textContent = ar ? 'أدخل عمرًا صحيحًا.' : 'Please enter a valid age.'; eAge.classList.remove('sf-hidden'); }
+          if (eAge){ eAge.textContent = ar ? 'أدخل عمرًا صحيحًا (بين 5 و120).' : 'Please enter a valid age (5–120).'; eAge.classList.remove('sf-hidden'); }
           return;
         }
         if (ageV < 18 && cpGuardEl && !cpGuardEl.checked){
@@ -13189,17 +13349,16 @@ function renderAssistant(){
           if (eName){ eName.textContent = ar ? 'أدخل اسمًا مستعارًا لا يقل عن حرفين.' : 'Please enter a nickname (at least 2 characters).'; eName.classList.remove('sf-hidden'); }
           return;
         }
-        const sess = getSession() || {};
         const btn = document.getElementById('cpSubmitBtn');
         if (btn) btn.disabled = true;
         saveGoogleProfileCache(sess.email, { name: nick, age: ageV });
         if (sess.token){
           try {
-            await sbReq('/auth/v1/user', { data: { display_name: nick, name: nick, age: ageV, guardian_consent: ageV < 18, guardian_email: ageV < 18 ? gMail : null, role: sess.role || 'member' } }, sess.token, 'PUT');
+            await sbReq('/auth/v1/user', { data: { nickname: nick, display_name: nick, name: nick, age: ageV, profile_completed: true, guardian_consent: ageV < 18, guardian_email: ageV < 18 ? gMail : null, role: sess.role || 'member' } }, sess.token, 'PUT');
           } catch(_e) {}
           try {
             if (sess.id){
-              await sbReq('/rest/v1/profiles', { id: sess.id, email: sess.email, display_name: nick, age: ageV, guardian_consent: ageV < 18, role: sess.role || 'member' }, sess.token, 'UPSERT');
+              await sbReq('/rest/v1/profiles', { id: sess.id, email: sess.email, nickname: nick, display_name: nick, age: ageV, guardian_consent: ageV < 18, role: sess.role || 'member' }, sess.token, 'UPSERT');
             }
           } catch(_e) {}
         }
@@ -15996,7 +16155,7 @@ function kbStartBreathing() {
   })();
 
     let ssTheme = loadStore('ss_theme', 'light');
-  let ssPalette = loadStore('ss_palette', 'blue');
+  let ssPalette = loadStore('ss_palette', 'white');
   function syncThemeButtons(){
     document.querySelectorAll('[data-theme]').forEach(b => {
       const on = b.getAttribute('data-theme') === ssTheme;
@@ -16704,6 +16863,9 @@ function kbStartBreathing() {
     {
       const guardSess = getSession();
       const base = '/' + route.split('?')[0].split('/')[1];
+      if (guardSess && guardSess.needsProfile === true && base !== '/complete-profile' && base !== '/login' && base !== '/register') {
+        location.replace('#/complete-profile'); return;
+      }
       const ADMIN_ONLY = ['/admin', '/bookings-admin', '/support-admin', '/admins-manage', '/impact-analytics'];
       const MEMBER_ONLY = ['/academy', '/progress', '/reflection', '/mood', '/journal', '/activities', '/safety-plan', '/my-age-guide', '/my-knowledge', '/app-help'];
       if (ADMIN_ONLY.includes(base)) {
@@ -19175,6 +19337,197 @@ html.dark .isl-card-foot{border-top-color:#353d4d;color:#93c5fd}
 .end-cta-trust svg{width:15px;height:15px;fill:none;stroke:#6ee7b7;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 
 </style>
+
+<style id="fs-mobile-only-and-badge">
+/* Glowing Red Indicator Light on Bookings Menu Item */
+@keyframes fsBkPulse{
+  0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.72),0 0 10px rgba(239,68,68,.65)}
+  50%{box-shadow:0 0 0 6px rgba(239,68,68,0),0 0 16px rgba(239,68,68,.95)}
+}
+.ss-bk-badge{
+  margin-inline-start:auto;
+  min-width:22px;height:22px;padding:0 6px;
+  border-radius:999px;
+  background:#ef4444;color:#fff;
+  font-size:.74rem;font-weight:800;line-height:1;
+  align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.ss-bk-badge.is-lit{
+  animation:fsBkPulse 1.45s ease-in-out infinite;
+}
+
+/* =====================================================================
+   STRICTLY MOBILE-ONLY RESPONSIVE POLISH (max-width: 768px)
+   Desktop (> 768px) is completely untouched.
+   ===================================================================== */
+@media (max-width: 768px){
+  html, body{
+    max-width:100vw!important;
+    overflow-x:clip!important;
+    -webkit-text-size-adjust:100%;
+  }
+  #view, .shell, .shell .main, .wrap, .sec, .kb, .auth{
+    max-width:100%!important;
+    overflow-x:clip!important;
+  }
+  .wrap{
+    width:100%!important;
+    padding-inline:14px!important;
+    box-sizing:border-box!important;
+  }
+  .sec{padding-block:34px!important}
+  .hero{padding:92px 0 38px!important}
+  .hero .wrap{
+    grid-template-columns:1fr!important;
+    gap:1.4rem!important;
+    text-align:center!important;
+  }
+  .hero h1{font-size:clamp(1.75rem,7.2vw,2.35rem)!important;line-height:1.25!important}
+  .hero p,.hero .sub{font-size:.98rem!important;line-height:1.7!important;margin-inline:auto!important}
+  .hero .row,.hero-cta,.end-cta-actions{
+    justify-content:center!important;
+    flex-wrap:wrap!important;
+    gap:.6rem!important;
+  }
+  .hero-art{max-width:260px!important;margin-inline:auto!important}
+  .end-cta-card{padding:2rem 1.2rem!important;border-radius:20px!important}
+  .end-cta-title{font-size:clamp(1.55rem,6.5vw,2.1rem)!important}
+  .end-cta-sub{font-size:.95rem!important;margin-bottom:1.25rem!important}
+  .end-cta-btn-primary,.end-cta-btn-ghost{width:100%!important;justify-content:center!important}
+
+  /* Header / Navbar */
+  header#mainNav .wrap.ss-nav-box{
+    padding:.45rem .65rem!important;
+    gap:.4rem!important;
+    min-height:54px!important;
+  }
+  header#mainNav .ss-brand-txt{font-size:1.12rem!important}
+  header#mainNav .nav-links.open{
+    width:100%!important;
+    max-height:72vh!important;
+    overflow-y:auto!important;
+    padding:.65rem!important;
+    border-radius:14px!important;
+    gap:.35rem!important;
+  }
+  header#mainNav .nav-links.open a{
+    width:100%!important;
+    justify-content:flex-start!important;
+    min-height:42px!important;
+    padding:.55rem .85rem!important;
+    font-size:.95rem!important;
+  }
+
+  /* App Shell & Sidebar */
+  .shell.fs3-shell{padding:8px!important;gap:0!important}
+  .shell .main{padding:12px 10px 88px!important;border-radius:16px!important}
+  .fs-adm-strip{
+    font-size:.78rem!important;
+    padding:.55rem .7rem!important;
+    flex-wrap:wrap!important;
+    gap:.35rem!important;
+    line-height:1.45!important;
+  }
+  .topbar{padding:.45rem .7rem!important;gap:.45rem!important}
+  .fs3-nav-it{min-height:44px!important;padding:.6rem .78rem!important;font-size:.92rem!important}
+
+  /* Grids & Cards */
+  .grid,.g2,.g3,.admin-grid,.pc-grid,.pc-grid-3,.fs3-stat-grid,.fs3-bento,.fs-about-stats,.ss-room-layout{
+    grid-template-columns:1fr!important;
+    gap:.85rem!important;
+  }
+  .card,.kb-card,.pc-card,.doc,.admin-row,.ss-room-chat-card{
+    padding:1rem!important;
+    border-radius:16px!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+  .admin-row{
+    flex-direction:column!important;
+    align-items:stretch!important;
+    gap:.65rem!important;
+  }
+  .admin-row > div:last-child{
+    display:flex!important;
+    flex-wrap:wrap!important;
+    gap:.45rem!important;
+    width:100%!important;
+  }
+  .admin-row .btn{flex:1 1 auto!important;justify-content:center!important}
+
+  /* Auth & Complete Profile */
+  .auth{grid-template-columns:1fr!important;min-height:auto!important}
+  .auth-art{display:none!important}
+  .auth-form{padding:22px 16px 36px!important;width:100%!important;box-sizing:border-box!important}
+  .auth-form form{width:100%!important;max-width:100%!important}
+  .auth-form h1{font-size:1.55rem!important}
+
+  /* Inputs, Forms & Buttons (prevent iOS zoom) */
+  input, select, textarea, .in{
+    font-size:16px!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+  .btn{
+    min-height:42px;
+    max-width:100%;
+    white-space:normal;
+    text-align:center;
+    line-height:1.25;
+  }
+  .btn-sm{min-height:38px;padding:.45rem .75rem!important;font-size:.82rem!important}
+
+  /* Tables */
+  table{
+    display:block!important;
+    width:100%!important;
+    overflow-x:auto!important;
+    -webkit-overflow-scrolling:touch!important;
+    border-collapse:collapse;
+  }
+
+  /* Audio Room */
+  .room .wrap{padding-inline:12px!important;padding-bottom:92px!important}
+  .room h1{font-size:1.45rem!important}
+  .speaker-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))!important;gap:.65rem!important}
+  .ss-room-chat-card{height:340px!important;max-height:55vh!important}
+  .ss-chat-form{gap:.4rem!important}
+  .ss-chat-form input{min-width:0!important;flex:1 1 auto!important}
+
+  /* Knowledge Base & TTS bar */
+  .kb .kb-topic-full .prose{padding:16px 14px!important;font-size:.98rem!important}
+  .ss-tts-bar{justify-content:flex-start!important;flex-wrap:wrap!important}
+  .ss-tts-btn{font-size:.8rem!important;padding:.42rem .78rem!important}
+
+  /* Floating buttons safe spacing */
+  .ss-sos-fab{
+    bottom:14px!important;
+    inset-inline-end:12px!important;
+    padding:.5rem .82rem!important;
+    font-size:.8rem!important;
+  }
+  .ss-back-fab{
+    bottom:14px!important;
+    inset-inline-start:12px!important;
+  }
+  .toast{
+    inset-inline:12px!important;
+    max-width:calc(100vw - 24px)!important;
+    font-size:.86rem!important;
+  }
+
+  /* Footer */
+  footer.f .cols, footer.f .fg{grid-template-columns:1fr!important;gap:1.3rem!important}
+  footer.f{padding-inline:14px!important}
+}
+@media (max-width: 420px){
+  .fs3-stat-grid{grid-template-columns:1fr!important}
+  .moods{grid-template-columns:repeat(3,1fr)!important;gap:.45rem!important}
+  .hero-art{max-width:215px!important}
+}
+</style>
+
 <script id="fsfx-js">
 (function(){
   var bar=document.createElement('div');bar.id='fsfx-bar';document.body.appendChild(bar);
